@@ -42,5 +42,11 @@ def entrada(): return render_template("entrada.html")
 @app.get("/entrada-pantalla")
 def entrada_pantalla(): return render_template("entrada_pantalla.html")
 
+@app.get("/actividades")
+def actividades(): return render_template("actividades.html")
+
+@app.get("/inscripciones")
+def inscripciones(): return render_template("inscripciones.html")
+
 if __name__=="__main__":
     app.run(debug=True)
