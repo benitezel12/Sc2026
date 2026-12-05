@@ -1,0 +1,40 @@
+{% extends "base.html" %}{% block content %}
+<div class="mb-3"><h2>Nueva inscripción</h2><p class="text-muted mb-0">Pascua Juvenil / Pascua Adolescentes</p></div>
+<form id="frmInscripcion" class="card p-4 shadow-sm" onsubmit="event.preventDefault();registrarInscripcionActividad()">
+  <div class="row g-3">
+    <div class="col-md-6"><label class="form-label fw-bold">Actividad *</label><select id="iaActividad" class="form-select" required onchange="cambiarActividadInscripcion()"></select></div>
+    <div class="col-md-6"><label class="form-label fw-bold">Nombre completo *</label><input id="iaNombre" class="form-control" required></div>
+    <div class="col-md-4"><label class="form-label fw-bold">Fecha de nacimiento *</label><input id="iaFechaNacimiento" type="date" class="form-control" required onchange="mostrarEdadInscripcion()"></div>
+    <div class="col-md-2"><label class="form-label fw-bold">Edad</label><input id="iaEdad" class="form-control" readonly></div>
+    <div class="col-md-6"><label class="form-label fw-bold">Sector *</label><input id="iaSector" class="form-control" required></div>
+
+    <div id="iaTutorBox" class="col-12 d-none"><div class="row g-3 border rounded p-2 bg-light">
+      <div class="col-md-4"><label class="form-label fw-bold">Padre / madre / tutor *</label><input id="iaTutorNombre" class="form-control"></div>
+      <div class="col-md-4"><label class="form-label fw-bold">WhatsApp del tutor *</label><input id="iaTutorTelefono" class="form-control" inputmode="tel"></div>
+      <div class="col-md-4"><label class="form-label fw-bold">Correo del tutor</label><input id="iaTutorCorreo" type="email" class="form-control"></div>
+    </div></div>
+
+    <div id="iaContactoJoven" class="col-12"><div class="row g-3">
+      <div class="col-md-6"><label class="form-label fw-bold">Teléfono WhatsApp *</label><input id="iaTelefono" class="form-control" inputmode="tel"></div>
+      <div class="col-md-6"><label class="form-label fw-bold">Correo electrónico *</label><input id="iaCorreo" type="email" class="form-control"></div>
+    </div></div>
+
+    <div class="col-12"><label class="form-label fw-bold">Sacramentos realizados</label><div class="d-flex flex-wrap gap-3">
+      <label><input id="iaBautizo" type="checkbox"> Bautizo</label>
+      <label><input id="iaPrimeraComunion" type="checkbox"> Primera Comunión</label>
+      <label><input id="iaConfirmacion" type="checkbox"> Confirmación</label>
+    </div></div>
+
+    <div class="col-md-4"><label class="form-label fw-bold">¿Comprará T-shirt? *</label><select id="iaCompraTshirt" class="form-select" required onchange="toggleTallaInscripcion()"><option value="false">No</option><option value="true">Sí</option></select></div>
+    <div id="iaTallaBox" class="col-md-4 d-none"><label class="form-label fw-bold">Talla *</label><select id="iaTalla" class="form-select"></select></div>
+    <div class="col-md-4"><label class="form-label fw-bold">¿Participa por primera vez? *</label><select id="iaPrimeraVez" class="form-select" required><option value="false">No</option><option value="true">Sí</option></select></div>
+
+    <div class="col-md-6"><label class="form-label fw-bold">¿Es estudiante del Politécnico? *</label><select id="iaPolitecnico" class="form-select" required><option value="false">No</option><option value="true">Sí</option></select></div>
+    <div class="col-md-6"><label class="form-label fw-bold">Teléfono de emergencia *</label><input id="iaEmergencia" class="form-control" inputmode="tel" required></div>
+
+    <div id="iaMotivacionBox" class="col-12 d-none"><label class="form-label fw-bold">Motivación para participar *</label><textarea id="iaMotivacion" class="form-control" rows="3"></textarea></div>
+  </div>
+  <div id="iaMsg" class="mt-3"></div>
+  <div class="d-grid d-md-flex gap-2 mt-4"><button class="btn btn-primary btn-lg" type="submit">Registrar inscripción</button><a class="btn btn-outline-secondary btn-lg" href="/actividades">Cancelar</a></div>
+</form>
+{% endblock %}{% block scripts %}<script>loadInscripcionActividad()</script>{% endblock %}
