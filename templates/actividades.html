@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div><h2>Actividades e inscripciones</h2><p class="text-muted mb-0">Gestión central de actividades pastorales.</p></div>
+  <a class="btn btn-primary" href="/inscripciones">➕ Nueva inscripción</a>
+</div>
+<div id="actividadCards" class="row g-3"></div>
+{% endblock %}{% block scripts %}<script>loadActividades()</script>{% endblock %}
