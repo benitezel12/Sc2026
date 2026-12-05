@@ -1,7 +1,7 @@
 const sb=supabase.createClient(SC.url,SC.key);
-async function requireUser(){let {data:{session}}=await sb.auth.getSession();if(!session){if(location.pathname!=="/")location="/";return null;}if(location.pathname!=="/"){const {data:p}=await sb.from("perfiles").select("rol,activo").eq("user_id",session.user.id).maybeSingle();if(!p||!p.activo){await sb.auth.signOut();alert("Tu cuenta todavía no tiene un perfil autorizado.");location="/";return null;}const adminPages=["/dashboard","/vendedores","/boletas","/escanear"];
+async function requireUser(){let {data:{session}}=await sb.auth.getSession();if(!session){if(location.pathname!=="/")location="/";return null;}if(location.pathname!=="/"){const {data:p}=await sb.from("perfiles").select("rol,activo").eq("user_id",session.user.id).maybeSingle();if(!p||!p.activo){await sb.auth.signOut();alert("Tu cuenta todavía no tiene un perfil autorizado.");location="/";return null;}const adminPages=["/dashboard","/vendedores","/boletas","/escanear"];const activityPages=["/actividades","/inscripciones"];
 if(adminPages.includes(location.pathname)&&p.rol!=="ADMIN"){location=p.rol==="VENDEDOR"?"/vendedor":p.rol==="EJECUTIVO"?"/ejecutivo":"/";return null;}
-if(location.pathname==="/vendedor"&&p.rol!=="VENDEDOR"){location=p.rol==="ADMIN"?"/dashboard":p.rol==="EJECUTIVO"?"/ejecutivo":"/";return null;}
+if(activityPages.includes(location.pathname)&&!["ADMIN","EJECUTIVO"].includes(p.rol)){location=p.rol==="VENDEDOR"?"/vendedor":"/";return null;}if(location.pathname==="/vendedor"&&p.rol!=="VENDEDOR"){location=p.rol==="ADMIN"?"/dashboard":p.rol==="EJECUTIVO"?"/ejecutivo":"/";return null;}
 if(location.pathname==="/ejecutivo"&&p.rol!=="EJECUTIVO"&&p.rol!=="ADMIN"){location=p.rol==="VENDEDOR"?"/vendedor":"/";return null;}if(["/entrada","/entrada-pantalla"].includes(location.pathname)&&!["ADMIN","ENTRADA"].includes(p.rol)){location=p.rol==="VENDEDOR"?"/vendedor":p.rol==="EJECUTIVO"?"/ejecutivo":"/";return null;}}return session}
 if(location.pathname!=="/") requireUser();
 async function login(){let email=document.querySelector("#email").value,password=document.querySelector("#password").value;let {error}=await sb.auth.signInWithPassword({email,password});document.querySelector("#msg").textContent=error?error.message:"Acceso correcto";if(!error){const {data:{user}}=await sb.auth.getUser();const {data:p}=await sb.from("perfiles").select("rol,activo").eq("user_id",user?.id).maybeSingle();if(!p||!p.activo){await sb.auth.signOut();document.querySelector("#msg").textContent="Esta cuenta todavía no tiene acceso autorizado.";return;}location=p.rol==="VENDEDOR"?"/vendedor":p.rol==="EJECUTIVO"?"/ejecutivo":p.rol==="ADMIN"?"/dashboard":"/"}}
@@ -168,6 +168,119 @@ async function pantallaCompletaEntrada(){
   }catch(e){}
 }
 
+
+let actividadesCache=[];
+async function loadActividades(){
+  const [{data:acts,error},{data:ins}]=await Promise.all([
+    sb.from("actividades_inscripcion").select("*").eq("activo",true).order("id"),
+    sb.from("inscripciones_actividad").select("id,actividad_id,estado")
+  ]);
+  const box=document.querySelector("#actividadCards");
+  if(!box)return;
+  if(error){box.innerHTML='<div class="col-12"><div class="alert alert-danger">'+error.message+'</div></div>';return;}
+  actividadesCache=acts||[];
+  box.innerHTML=actividadesCache.map(a=>{
+    const lista=(ins||[]).filter(i=>i.actividad_id===a.id);
+    const confirmadas=lista.filter(i=>i.estado==="CONFIRMADA").length;
+    const rango=a.edad_max_meses==null
+      ? (a.edad_min_meses/12)+' años en adelante'
+      : (a.edad_min_meses/12)+' a '+(a.edad_max_meses/12)+' años';
+    return '<div class="col-md-6"><div class="card p-4 h-100 shadow-sm"><div class="d-flex justify-content-between gap-2"><div><h3 class="h4 mb-1">'+a.nombre+'</h3><div class="text-muted">'+rango+'</div></div><span class="badge text-bg-secondary align-self-start">'+a.estado+'</span></div><div class="row text-center mt-4"><div class="col-6"><div class="fs-2 fw-bold">'+lista.length+'</div><small>Inscritos</small></div><div class="col-6"><div class="fs-2 fw-bold">'+confirmadas+'</div><small>Confirmados</small></div></div><a class="btn btn-primary mt-4" href="/inscripciones?actividad='+a.id+'">Registrar participante</a></div></div>';
+  }).join("");
+}
+
+let actividadInscripcionActual=null;
+let tallasInscripcion=[];
+async function loadInscripcionActividad(){
+  const [{data:acts,error},{data:tallas}]=await Promise.all([
+    sb.from("actividades_inscripcion").select("*").eq("activo",true).order("id"),
+    sb.from("actividad_tallas").select("*").order("orden")
+  ]);
+  if(error){document.querySelector("#iaMsg").innerHTML='<div class="alert alert-danger">'+error.message+'</div>';return;}
+  actividadesCache=acts||[];tallasInscripcion=tallas||[];
+  const sel=document.querySelector("#iaActividad");
+  sel.innerHTML=actividadesCache.map(a=>'<option value="'+a.id+'">'+a.nombre+'</option>').join("");
+  const q=new URLSearchParams(location.search).get("actividad");
+  if(q&&actividadesCache.some(a=>String(a.id)===q))sel.value=q;
+  cambiarActividadInscripcion();
+}
+function cambiarActividadInscripcion(){
+  const id=Number(document.querySelector("#iaActividad")?.value);
+  actividadInscripcionActual=actividadesCache.find(a=>a.id===id)||null;
+  if(!actividadInscripcionActual)return;
+  const tutor=actividadInscripcionActual.solicita_tutor;
+  document.querySelector("#iaTutorBox")?.classList.toggle("d-none",!tutor);
+  document.querySelector("#iaContactoJoven")?.classList.toggle("d-none",tutor);
+  document.querySelector("#iaMotivacionBox")?.classList.toggle("d-none",!actividadInscripcionActual.solicita_motivacion);
+  document.querySelector("#iaTutorNombre").required=tutor;
+  document.querySelector("#iaTutorTelefono").required=tutor;
+  document.querySelector("#iaTelefono").required=!tutor;
+  document.querySelector("#iaCorreo").required=!tutor;
+  document.querySelector("#iaMotivacion").required=!!actividadInscripcionActual.solicita_motivacion;
+  const talla=document.querySelector("#iaTalla");
+  talla.innerHTML=tallasInscripcion.filter(t=>t.actividad_id===id).map(t=>'<option value="'+t.talla+'">'+t.talla+'</option>').join("");
+  mostrarEdadInscripcion();
+}
+function toggleTallaInscripcion(){
+  const yes=document.querySelector("#iaCompraTshirt")?.value==="true";
+  document.querySelector("#iaTallaBox")?.classList.toggle("d-none",!yes);
+  if(document.querySelector("#iaTalla"))document.querySelector("#iaTalla").required=yes;
+}
+function calcularEdadMeses(fecha,ref){
+  if(!fecha)return null;
+  const n=new Date(fecha+"T00:00:00"),r=ref?new Date(ref+"T00:00:00"):new Date();
+  let m=(r.getFullYear()-n.getFullYear())*12+(r.getMonth()-n.getMonth());
+  if(r.getDate()<n.getDate())m--;
+  return m;
+}
+function mostrarEdadInscripcion(){
+  const fecha=document.querySelector("#iaFechaNacimiento")?.value;
+  if(!fecha||!actividadInscripcionActual){document.querySelector("#iaEdad").value="";return;}
+  const meses=calcularEdadMeses(fecha,actividadInscripcionActual.fecha_inicio);
+  if(meses==null)return;
+  document.querySelector("#iaEdad").value=(meses/12).toFixed(1)+" años";
+  const okMin=actividadInscripcionActual.edad_min_meses==null||meses>=actividadInscripcionActual.edad_min_meses;
+  const okMax=actividadInscripcionActual.edad_max_meses==null||meses<=actividadInscripcionActual.edad_max_meses;
+  const msg=document.querySelector("#iaMsg");
+  if(!okMin||!okMax)msg.innerHTML='<div class="alert alert-warning">La edad está fuera del rango definido para '+actividadInscripcionActual.nombre+'.</div>';
+  else if(msg?.textContent?.includes("fuera del rango"))msg.innerHTML="";
+}
+async function registrarInscripcionActividad(){
+  const msg=document.querySelector("#iaMsg");
+  const btn=document.querySelector('#frmInscripcion button[type="submit"]');
+  if(btn)btn.disabled=true;
+  const tutor=!!actividadInscripcionActual?.solicita_tutor;
+  const payload={
+    p_actividad_id:Number(document.querySelector("#iaActividad").value),
+    p_nombre_completo:document.querySelector("#iaNombre").value.trim(),
+    p_fecha_nacimiento:document.querySelector("#iaFechaNacimiento").value,
+    p_sector:document.querySelector("#iaSector").value.trim(),
+    p_telefono_whatsapp:tutor?"":document.querySelector("#iaTelefono").value.trim(),
+    p_correo_electronico:tutor?"":document.querySelector("#iaCorreo").value.trim(),
+    p_bautizo:document.querySelector("#iaBautizo").checked,
+    p_primera_comunion:document.querySelector("#iaPrimeraComunion").checked,
+    p_confirmacion:document.querySelector("#iaConfirmacion").checked,
+    p_compra_tshirt:document.querySelector("#iaCompraTshirt").value==="true",
+    p_talla_tshirt:document.querySelector("#iaCompraTshirt").value==="true"?document.querySelector("#iaTalla").value:"",
+    p_participa_primera_vez:document.querySelector("#iaPrimeraVez").value==="true",
+    p_estudiante_politecnico:document.querySelector("#iaPolitecnico").value==="true",
+    p_motivacion:actividadInscripcionActual?.solicita_motivacion?document.querySelector("#iaMotivacion").value.trim():"",
+    p_telefono_emergencia:document.querySelector("#iaEmergencia").value.trim(),
+    p_nombre_tutor:tutor?document.querySelector("#iaTutorNombre").value.trim():"",
+    p_telefono_tutor:tutor?document.querySelector("#iaTutorTelefono").value.trim():"",
+    p_correo_tutor:tutor?document.querySelector("#iaTutorCorreo").value.trim():""
+  };
+  const {data,error}=await sb.rpc("admin_registrar_inscripcion",payload);
+  if(error){
+    msg.innerHTML='<div class="alert alert-danger">'+error.message+'</div>';
+  }else{
+    const r=data?.[0]||{};
+    msg.innerHTML='<div class="alert alert-success"><h4 class="alert-heading">Inscripción registrada</h4><div><b>Código:</b> '+(r.codigo_inscripcion||"")+'</div><div><b>Edad:</b> '+(r.edad_anos||"")+' años</div></div>';
+    document.querySelector("#frmInscripcion").reset();
+    cambiarActividadInscripcion();toggleTallaInscripcion();
+  }
+  if(btn)btn.disabled=false;
+}
 document.querySelector("#logout")?.addEventListener("click",async()=>{await sb.auth.signOut();location="/"});
 async function loadDashboard(){let {data}=await sb.from("boletas").select("estado,precio");let counts={};let vendido=0;(data||[]).forEach(x=>{counts[x.estado]=(counts[x.estado]||0)+1;if(["PAGADA","UTILIZADA"].includes(x.estado))vendido+=Number(x.precio)});let vals=[["Total",(data||[]).length],["Disponibles",counts.DISPONIBLE||0],["Asignadas",counts.ASIGNADA||0],["Pagadas",(counts.PAGADA||0)+(counts.UTILIZADA||0)],["Entradas",counts.UTILIZADA||0],["Vendido","RD$ "+vendido.toLocaleString()]];document.querySelector("#kpis").innerHTML=vals.map(v=>`<div class="col-6 col-lg-4"><div class="card kpi shadow-sm p-3"><small class="text-muted">${v[0]}</small><div class="fs-3 fw-bold">${v[1]}</div></div></div>`).join("")}
 let vendedoresCache=[];
